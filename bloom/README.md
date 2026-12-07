@@ -4,8 +4,9 @@ Bloom (BloomDesktop) previews an ePUB with this fork of R2D2BC. The `bloom` bran
 Bloom's changes to R2D2BC, and this folder holds the files that make up Bloom's previewer
 around the built reader:
 
-- `index.html`: the page that Bloom opens. It started as `viewer/index_minimal.html`, with
-  its styles moved into `bloom-readium.css`.
+- `index.html`: the page that Bloom opens. It started as the fork's own edited copy of
+  `viewer/index_minimal.html` (commit 3072e3c), with its styles moved into
+  `bloom-readium.css`; the `viewer/index_minimal.html` here now is upstream's.
 - `indexRtl.html`: the same page for a right-to-left book, with the previous-page and
   next-page buttons swapped and class `rtlBook` on the body.
 - `bloom-readium.css`: the styles of the page and its buttons.
@@ -32,10 +33,11 @@ It is easiest to work in this repository:
 
 - Put the ePUBs that you want to try in `examples/epubs`.
 - Run `npm run build && npm run examples`, open a browser on `localhost:4444`, choose the
-  ePUB, and choose `index_minimal.html`.
-- `viewer/index_minimal.html` and `injectables/style/bloom-readium.css` are what that
-  example server shows. A change to them that Bloom should get goes into this folder's
-  `index.html`, `indexRtl.html` or `bloom-readium.css` as well.
+  ePUB, and choose the reader "Bloom" (or "Bloom (right-to-left)").
+- The example server serves this folder as `/bloom`, with the build's `reader.js` and
+  `reader.css` beside it, so the reader "Bloom" shows this folder's `index.html` as Bloom
+  does. This folder is the only copy of Bloom's previewer files: a change to them shows in
+  the example server and in the next release alike.
 
 Test new behavior carefully: media overlays (reading aloud with highlighting) needed many
 fixes to work with Bloom's ePUBs.

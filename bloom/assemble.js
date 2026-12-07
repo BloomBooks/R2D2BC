@@ -20,18 +20,7 @@ if (!out) {
 const root = path.join(__dirname, "..");
 
 // Every file of dist/, and where it comes from.
-const shipped = {
-  "reader.js": path.join(root, "dist", "reader.js"),
-  "reader.css": path.join(root, "dist", "reader.css"),
-  // The page that Bloom opens, and the same page for a right-to-left book.
-  "index.html": path.join(__dirname, "index.html"),
-  "indexRtl.html": path.join(__dirname, "indexRtl.html"),
-  "bloom-readium.css": path.join(__dirname, "bloom-readium.css"),
-  "glyphicons-halflings-regular.woff": path.join(
-    __dirname,
-    "glyphicons-halflings-regular.woff"
-  ),
-};
+const shipped = require("./shipped");
 
 // What each text file must load from its own folder.
 const mustLoad = {
