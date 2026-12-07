@@ -629,7 +629,9 @@ export class MediaOverlayModule implements ReaderModule {
           this.previousAudioEnd > timeToSeekTo - 0.02 &&
           this.previousAudioEnd <= timeToSeekTo &&
           this.audioElement.currentTime >= timeToSeekTo - 0.1;
-        this.ensureOnTimeUpdate(false, false);
+        // The audio is playing, so attach the listener that highlights: a page turn's second
+        // initializeResource may have removed it after Play was pressed.
+        this.ensureOnTimeUpdate(false, true);
         if (contiguous) {
           log.log("playMediaOverlaysAudio() - playClip() - ensureOnTimeUpdate");
         } else {
