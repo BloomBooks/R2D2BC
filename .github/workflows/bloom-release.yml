@@ -1,0 +1,117 @@
+name: Bloom release
+
+# Publishes the ePUB previewer that BloomDesktop installs as the immutable tag
+# `dist-v<version>` when the `bloom` branch has a package.json version with no such tag yet.
+# bloom/README.md says how to release. A pull request to `bloom` builds and assembles the
+# same content, and publishes nothing.
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  push:
+    branches: [bloom]
+  pull_request:
+    branches: [bloom]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bloom-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="dist-v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "${TAG} already exists, so this run publishes nothing."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "${TAG} does not exist yet."
+          fi
+
+      # The build runs for a pull request, and for a push that will publish.
+      - name: Setup Node
+        if: github.event_name == 'pull_request' || steps.version.outputs.exists == 'false'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # npm ci runs the "prepare" script, which is npm run build.
+      - name: Install dependencies and build
+        if: github.event_name == 'pull_request' || steps.version.outputs.exists == 'false'
+        run: npm ci --no-audit --no-fund
+
+      # assemble.js fails when a file that Bloom needs is missing or a page does not load it.
+      - name: Assemble the tag's content
+        if: github.event_name == 'pull_request' || steps.version.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          node bloom/assemble.js .publish
+          echo "source-commit: $(git rev-parse HEAD)" > .publish/BUILD_INFO.txt
+
+      - name: Keep the assembled content for review
+        if: github.event_name == 'pull_request' || steps.version.outputs.exists == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloom-readium-${{ steps.version.outputs.version }}
+          path: .publish
+          include-hidden-files: true
+
+      - name: Publish the tag
+        if: github.ref == 'refs/heads/bloom' && steps.version.outputs.exists == 'false'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          git -C .publish init -q
+          git -C .publish config user.name "github-actions[bot]"
+          git -C .publish config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C .publish add -A
+          git -C .publish commit -q -m "Bloom's ePUB previewer ${TAG}"
+          git -C .publish tag "${TAG}"
+          git -C .publish push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${TAG}"
+          echo "Published ${TAG}."
+
+      # Runs whenever the tag has no Release, so a rerun can make a Release that failed after
+      # the tag was published.
+      - name: Write the GitHub Release
+        if: github.ref == 'refs/heads/bloom'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "${TAG} already has a Release."
+            exit 0
+          fi
+          # The tag records the commit it was built from, which is HEAD only when this run
+          # published it.
+          git fetch --quiet origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          SOURCE="$(git show "${TAG}:BUILD_INFO.txt" | sed -n 's/^source-commit: //p')"
+          {
+            echo "Built from ${SOURCE} on the bloom branch."
+            echo ""
+            echo "BloomDesktop installs this release with:"
+            echo ""
+            echo '    "@d-i-t-a/reader": "github:BloomBooks/R2D2BC#'"${TAG}"'",'
+          } > "${RUNNER_TEMP}/notes.md"
+          gh release create "${TAG}" --title "${{ steps.version.outputs.version }}" --notes-file "${RUNNER_TEMP}/notes.md"
