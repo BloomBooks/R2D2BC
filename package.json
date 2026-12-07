@@ -1,0 +1,10 @@
+{
+  "name": "@d-i-t-a/reader",
+  "version": "2.3.3-bloom.2",
+  "description": "The ePUB previewer that Bloom serves from output/browser/Readium.",
+  "repository": "https://github.com/BloomBooks/R2D2BC",
+  "license": "Apache-2.0",
+  "files": [
+    "dist"
+  ]
+}
