@@ -4,6 +4,9 @@ import * as express from "express";
 import * as path from "path";
 import recursive from "recursive-readdir";
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const bloomShipped: Record<string, string> = require("../bloom/shipped");
+
 async function start() {
   // Constructor parameter is optional:
   // disableDecryption: true
@@ -17,6 +20,14 @@ async function start() {
     disableRemotePubUrl: true, // deactivates the HTTP route for loading a remote publication.
     maxPrefetchLinks: 5, // Link HTTP header, with rel = prefetch, see server.ts MAX_PREFETCH_LINKS (default = 10)
     readers: [
+      {
+        title: "Bloom",
+        getUrl: (url) => `/bloom/index.html?url=${url}`,
+      },
+      {
+        title: "Bloom (right-to-left)",
+        getUrl: (url) => `/bloom/indexRtl.html?url=${url}`,
+      },
       {
         title: "Dita Example",
         getUrl: (url) => `/viewer/index_dita.html?url=${url}`,
@@ -55,6 +66,15 @@ async function start() {
    */
   // @ts-ignore
   server.expressUse("/viewer", express.static(path.join(__dirname, "../dist")));
+
+  /**
+   * Serve Bloom's previewer as /bloom: exactly the files that bloom/assemble.js
+   * puts in the folder that Bloom serves, from where each comes from.
+   */
+  for (const [name, source] of Object.entries(bloomShipped)) {
+    // @ts-ignore
+    server.expressUse(`/bloom/${name}`, (_req, res) => res.sendFile(source));
+  }
 
   /**
    * Serve our sample EPUBS from /examples/epubs
